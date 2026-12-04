@@ -52,7 +52,7 @@ async function ensureOk(res: Response) {
   }
 }
 
-// حجز موعد من الموقع العام
+// إنشاء حجز من الموقع العام
 export async function createAppointment(input: AppointmentInput): Promise<void> {
   if (!isConfigured) throw new Error("CONFIG");
 
@@ -68,20 +68,28 @@ export async function createAppointment(input: AppointmentInput): Promise<void> 
   await ensureOk(res);
 }
 
-// عرض المواعيد للطبيب المسجل فقط
+// جلب الحجوزات للطبيب المسجل
 export async function listAppointments(): Promise<Appointment[]> {
   if (!isConfigured) throw new Error("CONFIG");
 
+  const token = await getValidAccessToken();
+  if (!token) throw new Error("يجب تسجيل الدخول أولاً");
+
   const res = await fetch(
     `${endpoint}?select=*&order=appointment_date.asc&order=time_slot.asc`,
-    { headers: await adminHeaders() }
+    {
+      headers: {
+        ...publicHeaders(),
+        Authorization: `Bearer ${token}`,
+      },
+    }
   );
 
   await ensureOk(res);
   return res.json();
 }
 
-// تحديث حالة الموعد
+// تحديث حالة الحجز
 export async function updateStatus(
   id: Appointment["id"],
   status: Status
@@ -100,7 +108,7 @@ export async function updateStatus(
   await ensureOk(res);
 }
 
-// حذف موعد
+// حذف الحجز
 export async function deleteAppointment(
   id: Appointment["id"]
 ): Promise<void> {
@@ -117,6 +125,7 @@ export async function deleteAppointment(
   await ensureOk(res);
 }
 
+// متابعة المريض لحجزه
 export interface TrackedAppointment {
   appointment_status: string;
   appointment_time: string;
