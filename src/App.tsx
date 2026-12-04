@@ -1,5 +1,7 @@
+
 import { useEffect, useState } from "react";
 import AdminPanel from "./components/AdminPanel";
+import AdminLogin from "./components/AdminLogin";
 import Booking from "./components/Booking";
 import Clinic from "./components/Clinic";
 import Footer from "./components/Footer";
@@ -7,8 +9,10 @@ import Header from "./components/Header";
 import Hero from "./components/Hero";
 import Services from "./components/Services";
 import type { Lang } from "./i18n";
+import { getValidAccessToken } from "./lib/auth";
 
-const isAdmin = () => new URLSearchParams(window.location.search).get("admin") === "1";
+const isAdmin = () =>
+  new URLSearchParams(window.location.search).get("admin") === "1";
 
 function initialLang(): Lang {
   const saved = localStorage.getItem("lang");
@@ -18,6 +22,8 @@ function initialLang(): Lang {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checking, setChecking] = useState(isAdmin());
 
   useEffect(() => {
     const html = document.documentElement;
@@ -26,9 +32,37 @@ export default function App() {
     localStorage.setItem("lang", lang);
   }, [lang]);
 
+  useEffect(() => {
+    if (!isAdmin()) return;
+
+    getValidAccessToken()
+      .then((token) => setAuthenticated(Boolean(token)))
+      .catch(() => setAuthenticated(false))
+      .finally(() => setChecking(false));
+  }, []);
+
   const toggle = () => setLang((l) => (l === "ar" ? "fr" : "ar"));
 
-  if (isAdmin()) return <AdminPanel lang={lang} onToggle={toggle} />;
+  if (isAdmin()) {
+    if (checking) {
+      return (
+        <div className="min-h-screen flex items-center justify-center">
+          جارٍ التحقق من تسجيل الدخول...
+        </div>
+      );
+    }
+
+    if (!authenticated) {
+      return (
+        <AdminLogin
+          lang={lang}
+          onLogin={() => setAuthenticated(true)}
+        />
+      );
+    }
+
+    return <AdminPanel lang={lang} onToggle={toggle} />;
+  }
 
   return (
     <div className="min-h-screen overflow-x-hidden">
