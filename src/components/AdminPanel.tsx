@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { STATUSES, T, type Lang, type Status } from "../i18n";
 import {
@@ -40,11 +41,11 @@ export default function AdminPanel({ lang, onToggle }: { lang: Lang; onToggle: (
     try {
       setItems(await listAppointments());
     } catch (err) {
-      setError(err instanceof Error && err.message === "CONFIG" ? T[lang].booking.errors.config : t.loadError);
+      setError(err instanceof Error ? err.message : t.loadError);
     } finally {
       setLoading(false);
     }
-  }, [lang, t.loadError]);
+  }, [t.loadError]);
 
   useEffect(() => {
     void load();
@@ -66,9 +67,9 @@ export default function AdminPanel({ lang, onToggle }: { lang: Lang; onToggle: (
     try {
       await updateStatus(a.id, status);
       flash(t.updated);
-    } catch {
+    } catch (err) {
       setItems(prev);
-      setError(t.loadError);
+      setError(err instanceof Error ? err.message : t.loadError);
     }
   };
 
@@ -78,8 +79,8 @@ export default function AdminPanel({ lang, onToggle }: { lang: Lang; onToggle: (
       await deleteAppointment(a.id);
       setItems((list) => list.filter((x) => x.id !== a.id));
       flash(t.deleted);
-    } catch {
-      setError(t.loadError);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.loadError);
     }
   };
 
@@ -180,8 +181,9 @@ export default function AdminPanel({ lang, onToggle }: { lang: Lang; onToggle: (
             {T[lang].booking.errors.config}
           </div>
         )}
+
         {error && isConfigured && (
-          <div role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">
+          <div role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600 break-all">
             {error}
           </div>
         )}
