@@ -116,3 +116,31 @@ export async function deleteAppointment(
 
   await ensureOk(res);
 }
+
+export interface TrackedAppointment {
+  appointment_status: string;
+  appointment_time: string;
+}
+
+export async function trackAppointment(
+  phone: string,
+  date: string
+): Promise<TrackedAppointment[]> {
+  if (!isConfigured) throw new Error("CONFIG");
+
+  const res = await fetch(`${URL_}/rest/v1/rpc/track_appointment`, {
+    method: "POST",
+    headers: {
+      apikey: KEY,
+      Authorization: `Bearer ${KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      p_phone: phone,
+      p_date: date,
+    }),
+  });
+
+  await ensureOk(res);
+  return res.json();
+}
