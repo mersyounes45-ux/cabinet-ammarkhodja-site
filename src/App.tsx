@@ -9,7 +9,7 @@ import Header from "./components/Header";
 import Hero from "./components/Hero";
 import Services from "./components/Services";
 import type { Lang } from "./i18n";
-import { getValidAccessToken } from "./lib/auth";
+import { getValidAccessToken, signOut } from "./lib/auth";
 
 const isAdmin = () =>
   new URLSearchParams(window.location.search).get("admin") === "1";
@@ -45,11 +45,7 @@ export default function App() {
 
   if (isAdmin()) {
     if (checking) {
-      return (
-        <div className="min-h-screen flex items-center justify-center">
-          جارٍ التحقق من تسجيل الدخول...
-        </div>
-      );
+      return <div className="p-8 text-center">جارٍ التحقق...</div>;
     }
 
     if (!authenticated) {
@@ -61,7 +57,22 @@ export default function App() {
       );
     }
 
-    return <AdminPanel lang={lang} onToggle={toggle} />;
+    return (
+      <div>
+        <div className="flex justify-end bg-slate-100 p-3">
+          <button
+            onClick={() => {
+              signOut();
+              setAuthenticated(false);
+            }}
+            className="rounded-lg bg-red-600 px-4 py-2 text-white"
+          >
+            تسجيل الخروج
+          </button>
+        </div>
+        <AdminPanel lang={lang} onToggle={toggle} />
+      </div>
+    );
   }
 
   return (
