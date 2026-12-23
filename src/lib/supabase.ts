@@ -1,155 +1,135 @@
 
-import type { Status } from "../i18n";
-import { getValidAccessToken } from "./auth";
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "").replace(/\/+$/, "");
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? "";
 
-const URL_ = (import.meta.env.VITE_SUPABASE_URL ?? "").replace(/\/+$/, "");
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? "";
+const SESSION_KEY = "clinic_admin_session";
 
-export const isConfigured = Boolean(URL_ && KEY);
-
-export interface AppointmentInput {
-  full_name: string;
-  phone: string;
-  service: string;
-  appointment_date: string;
-  time_slot: string;
-  notes: string;
-  status: Status;
-}
-
-export interface Appointment extends AppointmentInput {
-  id: number | string;
-  created_at?: string;
-}
-
-const endpoint = `${URL_}/rest/v1/appointments`;
-
-function publicHeaders(extra: Record<string, string> = {}) {
-  return {
-    apikey: KEY,
-    "Content-Type": "application/json",
-    ...extra,
+export interface AuthSession {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+  user: {
+    id: string;
+    email?: string;
   };
 }
 
-async function adminHeaders(extra: Record<string, string> = {}) {
-  const token = await getValidAccessToken();
+function saveSession(session: AuthSession) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
 
-  if (!token) {
-    throw new Error("يجب تسجيل الدخول أولاً");
+export function getSession(): AuthSession | null {
+  try {
+    const value = localStorage.getItem(SESSION_KEY);
+    if (!value) return null;
+
+    const session = JSON.parse(value) as AuthSession;
+
+    if (!session.access_token || !session.refresh_token || !session.user?.id) {
+      signOut();
+      return null;
+    }
+
+    return session;
+  } catch {
+    signOut();
+    return null;
+  }
+}
+
+export async function signIn(
+  email: string,
+  password: string
+): Promise<AuthSession> {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    throw new Error("إعدادات Supabase ناقصة.");
   }
 
-  return {
-    ...publicHeaders(extra),
-    Authorization: `Bearer ${token}`,
-  };
-}
-
-async function ensureOk(res: Response) {
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`HTTP ${res.status} ${detail}`);
-  }
-}
-
-// إنشاء حجز من الموقع العام
-export async function createAppointment(input: AppointmentInput): Promise<void> {
-  if (!isConfigured) throw new Error("CONFIG");
-
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      ...publicHeaders({ Prefer: "return=minimal" }),
-      Authorization: `Bearer ${KEY}`,
-    },
-    body: JSON.stringify(input),
-  });
-
-  await ensureOk(res);
-}
-
-// جلب الحجوزات للطبيب المسجل
-export async function listAppointments(): Promise<Appointment[]> {
-  if (!isConfigured) throw new Error("CONFIG");
-
-  const token = await getValidAccessToken();
-  if (!token) throw new Error("يجب تسجيل الدخول أولاً");
-
-  const res = await fetch(
-    `${endpoint}?select=*&order=appointment_date.asc&order=time_slot.asc`,
+  const response = await fetch(
+    `${SUPABASE_URL}/auth/v1/token?grant_type=password`,
     {
+      method: "POST",
       headers: {
-        ...publicHeaders(),
-        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        apikey: SUPABASE_KEY,
       },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        password,
+      }),
     }
   );
 
-  await ensureOk(res);
-  return res.json();
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      `Supabase (${response.status}): ${
+        data.msg ||
+        data.message ||
+        data.error_description ||
+        data.error ||
+        "خطأ غير معروف"
+      }`
+    );
+  }
+
+  if (!data.access_token || !data.refresh_token || !data.user?.id) {
+    throw new Error("لم يتم استلام بيانات جلسة صحيحة من Supabase.");
+  }
+
+  const session: AuthSession = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + data.expires_in,
+    user: data.user,
+  };
+
+  saveSession(session);
+  return session;
 }
 
-// تحديث حالة الحجز
-export async function updateStatus(
-  id: Appointment["id"],
-  status: Status
-): Promise<void> {
-  if (!isConfigured) throw new Error("CONFIG");
+export async function getValidAccessToken(): Promise<string | null> {
+  const session = getSession();
 
-  const res = await fetch(
-    `${endpoint}?id=eq.${encodeURIComponent(String(id))}`,
+  if (!session) return null;
+
+  if (session.expires_at > Math.floor(Date.now() / 1000) + 60) {
+    return session.access_token;
+  }
+
+  const response = await fetch(
+    `${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,
     {
-      method: "PATCH",
-      headers: await adminHeaders({ Prefer: "return=minimal" }),
-      body: JSON.stringify({ status }),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_KEY,
+      },
+      body: JSON.stringify({
+        refresh_token: session.refresh_token,
+      }),
     }
   );
 
-  await ensureOk(res);
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || !data.access_token || !data.refresh_token) {
+    signOut();
+    return null;
+  }
+
+  const renewed: AuthSession = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + data.expires_in,
+    user: data.user,
+  };
+
+  saveSession(renewed);
+  return renewed.access_token;
 }
 
-// حذف الحجز
-export async function deleteAppointment(
-  id: Appointment["id"]
-): Promise<void> {
-  if (!isConfigured) throw new Error("CONFIG");
-
-  const res = await fetch(
-    `${endpoint}?id=eq.${encodeURIComponent(String(id))}`,
-    {
-      method: "DELETE",
-      headers: await adminHeaders({ Prefer: "return=minimal" }),
-    }
-  );
-
-  await ensureOk(res);
-}
-
-// متابعة المريض لحجزه
-export interface TrackedAppointment {
-  appointment_status: string;
-  appointment_time: string;
-}
-
-export async function trackAppointment(
-  phone: string,
-  date: string
-): Promise<TrackedAppointment[]> {
-  if (!isConfigured) throw new Error("CONFIG");
-
-  const res = await fetch(`${URL_}/rest/v1/rpc/track_appointment`, {
-    method: "POST",
-    headers: {
-      apikey: KEY,
-      Authorization: `Bearer ${KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      p_phone: phone,
-      p_date: date,
-    }),
-  });
-
-  await ensureOk(res);
-  return res.json();
+export function signOut() {
+  localStorage.removeItem(SESSION_KEY);
 }
