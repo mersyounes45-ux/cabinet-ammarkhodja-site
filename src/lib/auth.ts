@@ -14,6 +14,12 @@ export interface AuthSession {
   };
 }
 
+function checkConfig() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    throw new Error("إعدادات Supabase غير موجودة. تحقق من متغيرات الاتصال.");
+  }
+}
+
 function saveSession(session: AuthSession) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
 }
@@ -21,13 +27,28 @@ function saveSession(session: AuthSession) {
 export function getSession(): AuthSession | null {
   try {
     const value = localStorage.getItem(SESSION_KEY);
-    return value ? JSON.parse(value) as AuthSession : null;
+    if (!value) return null;
+
+    const session = JSON.parse(value) as AuthSession;
+
+    if (!session.access_token || !session.refresh_token || !session.user?.id) {
+      signOut();
+      return null;
+    }
+
+    return session;
   } catch {
+    signOut();
     return null;
   }
 }
 
-export async function signIn(email: string, password: string): Promise<AuthSession> {
+export async function signIn(
+  email: string,
+  password: string
+): Promise<AuthSession> {
+  checkConfig();
+
   const response = await fetch(
     `${SUPABASE_URL}/auth/v1/token?grant_type=password`,
     {
@@ -36,14 +57,30 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
         "Content-Type": "application/json",
         apikey: SUPABASE_KEY,
       },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        password,
+      }),
     }
   );
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.msg || data.message || data.error_description || "فشل تسجيل الدخول");
+    if (response.status === 400 || response.status === 401) {
+      throw new Error("Supabase رفض البريد أو كلمة المرور. تحقق من بيانات الدخول والمشروع المتصل.");
+    }
+
+    throw new Error(
+      data.msg ||
+      data.message ||
+      data.error_description ||
+      `خطأ في تسجيل الدخول (${response.status})`
+    );
+  }
+
+  if (!data.access_token || !data.refresh_token || !data.user?.id) {
+    throw new Error("لم يرجع Supabase بيانات جلسة صحيحة.");
   }
 
   const session: AuthSession = {
@@ -58,8 +95,9 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
 }
 
 export async function getValidAccessToken(): Promise<string | null> {
-  const session = getSession();
+  checkConfig();
 
+  const session = getSession();
   if (!session) return null;
 
   if (session.expires_at > Math.floor(Date.now() / 1000) + 60) {
@@ -80,12 +118,12 @@ export async function getValidAccessToken(): Promise<string | null> {
     }
   );
 
-  if (!response.ok) {
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || !data.access_token || !data.refresh_token) {
     signOut();
     return null;
   }
-
-  const data = await response.json();
 
   const renewed: AuthSession = {
     access_token: data.access_token,
