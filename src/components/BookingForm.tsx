@@ -1,19 +1,33 @@
+
 import { useMemo, useState, type FormEvent } from "react";
 import { SERVICES, SLOTS, STATUSES, T, type Lang, type Status } from "../i18n";
+import {
+  createAppointment,
+  isConfigured,
+  type PatientType,
+} from "../lib/supabase";
 import { checkDate, digitsOnly, fromISO, slotElapsed } from "../lib/schedule";
-import { createAppointment, isConfigured } from "../lib/supabase";
 import { cn } from "../utils/cn";
 import Calendar from "./Calendar";
 import { CheckIcon, SunIcon, SunsetIcon } from "./Icons";
 
 interface Props {
   lang: Lang;
-  /** Admin mode exposes the status selector and calls onCreated instead of showing the thank-you card. */
   admin?: boolean;
   onCreated?: () => void;
 }
 
-type Errors = Partial<Record<"full_name" | "phone" | "service" | "appointment_date" | "time_slot" | "form", string>>;
+type Errors = Partial<
+  Record<
+    | "full_name"
+    | "phone"
+    | "service"
+    | "appointment_date"
+    | "time_slot"
+    | "form",
+    string
+  >
+>;
 
 const empty = {
   full_name: "",
@@ -27,12 +41,15 @@ const empty = {
 export default function BookingForm({ lang, admin = false, onCreated }: Props) {
   const t = T[lang];
   const e = t.booking.errors;
+
   const [form, setForm] = useState(empty);
   const [status, setStatus] = useState<Status>("En attente");
+  const [patientType, setPatientType] = useState<PatientType>("normal");
+  const [followUpRank, setFollowUpRank] = useState("1");
   const [errors, setErrors] = useState<Errors>({});
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
-  const [dateNotice, setDateNotice] = useState<string>("");
+  const [dateNotice, setDateNotice] = useState("");
 
   const set = <K extends keyof typeof empty>(k: K, v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -46,14 +63,15 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
   }, [form.appointment_date, t.months]);
 
   const dateMessage = (c: ReturnType<typeof checkDate>) => {
-    if (c === "friday") return `${T.ar.booking.errors.friday} / ${T.fr.booking.errors.friday}`;
+    if (c === "friday") {
+      return `${T.ar.booking.errors.friday} / ${T.fr.booking.errors.friday}`;
+    }
     if (c === "past") return e.past;
     if (c === "empty" || c === "invalid") return e.date;
     return "";
   };
 
   const handleBlocked = (reason: "friday" | "past") => {
-    // Fridays can never be kept as a selection: clear and explain in both languages.
     if (reason === "friday") {
       setForm((f) => ({ ...f, appointment_date: "", time_slot: "" }));
       setDateNotice(`${T.ar.booking.errors.friday} / ${T.fr.booking.errors.friday}`);
@@ -64,26 +82,45 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
 
   const validate = (): Errors => {
     const er: Errors = {};
+
     if (form.full_name.trim().length < 3) er.full_name = e.name;
     if (!/^\d{10}$/.test(form.phone)) er.phone = e.phone;
     if (!form.service) er.service = e.service;
+
     const c = checkDate(form.appointment_date);
     if (c !== "ok") er.appointment_date = dateMessage(c);
+
     if (!form.time_slot) er.time_slot = e.slot;
-    else if (c === "ok" && slotElapsed(form.appointment_date, form.time_slot)) er.time_slot = e.slotPassed;
+    else if (c === "ok" && slotElapsed(form.appointment_date, form.time_slot)) {
+      er.time_slot = e.slotPassed;
+    }
+
     return er;
   };
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
+
     const er = validate();
-    // A Friday/past date must never be submitted – clear it.
     const c = checkDate(form.appointment_date);
-    if (c === "friday" || c === "past") setForm((f) => ({ ...f, appointment_date: "", time_slot: "" }));
+
+    if (c === "friday" || c === "past") {
+      setForm((f) => ({ ...f, appointment_date: "", time_slot: "" }));
+    }
+
+    if (
+      admin &&
+      patientType === "follow_up" &&
+      (!Number.isInteger(Number(followUpRank)) || Number(followUpRank) < 1)
+    ) {
+      er.form = "أدخل رقم أولوية صحيحًا يبدأ من 1.";
+    }
+
     setErrors(er);
     if (Object.keys(er).length) return;
 
     setSending(true);
+
     try {
       await createAppointment({
         full_name: form.full_name.trim(),
@@ -93,10 +130,21 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
         time_slot: form.time_slot,
         notes: form.notes.trim(),
         status: admin ? status : "En attente",
+
+        booking_source: admin ? "receptionist" : "online",
+        patient_type: admin ? patientType : "normal",
+        follow_up_rank:
+          admin && patientType === "follow_up"
+            ? Number(followUpRank)
+            : null,
       });
+
       setForm(empty);
       setDateNotice("");
       setStatus("En attente");
+      setPatientType("normal");
+      setFollowUpRank("1");
+
       if (admin) onCreated?.();
       else setDone(true);
     } catch (err) {
@@ -113,8 +161,12 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
         <div className="mx-auto mb-6 grid h-14 w-14 place-items-center rounded-full bg-sky-50 text-sky-600 ring-1 ring-sky-200">
           <CheckIcon className="h-6 w-6" />
         </div>
-        <h3 className="font-display text-3xl text-slate-800">{t.booking.successTitle}</h3>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-slate-500">{t.booking.successText}</p>
+        <h3 className="font-display text-3xl text-slate-800">
+          {t.booking.successTitle}
+        </h3>
+        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-slate-500">
+          {t.booking.successText}
+        </p>
         <button
           onClick={() => setDone(false)}
           className="mt-8 rounded-full border border-slate-300 px-6 py-2.5 text-sm text-slate-700 transition hover:border-sky-400 hover:text-sky-700"
@@ -125,8 +177,10 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
     );
   }
 
-  const labelCls = "mb-1 block text-[11px] font-medium uppercase tracking-widest-ui text-slate-500";
+  const labelCls =
+    "mb-1 block text-[11px] font-medium uppercase tracking-widest-ui text-slate-500";
   const errCls = "mt-1.5 text-xs text-rose-500";
+
   const slotMeta = {
     morning: { label: t.booking.morning, Icon: SunIcon },
     afternoon: { label: t.booking.afternoon, Icon: SunsetIcon },
@@ -138,7 +192,9 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
       noValidate
       className={cn(
         "space-y-8 rounded-3xl p-6 sm:p-10",
-        admin ? "border hairline bg-white" : "glass shadow-[0_30px_80px_-40px_rgba(14,165,233,0.35)]"
+        admin
+          ? "border hairline bg-white"
+          : "glass shadow-[0_30px_80px_-40px_rgba(14,165,233,0.35)]"
       )}
     >
       <div className="grid gap-8 sm:grid-cols-2">
@@ -181,14 +237,20 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
             autoComplete="tel"
             maxLength={10}
             dir="ltr"
-            className={cn("field tabular-nums tracking-wider", lang === "ar" && "text-right")}
+            className={cn(
+              "field tabular-nums tracking-wider",
+              lang === "ar" && "text-right"
+            )}
             placeholder={t.booking.phonePh}
             value={form.phone}
             onChange={(ev) => set("phone", digitsOnly(ev.target.value))}
           />
           <div className="mt-2 h-px w-full overflow-hidden bg-slate-100">
             <div
-              className={cn("h-full transition-all duration-300", form.phone.length === 10 ? "bg-sky-500" : "bg-rose-300")}
+              className={cn(
+                "h-full transition-all duration-300",
+                form.phone.length === 10 ? "bg-sky-500" : "bg-rose-300"
+              )}
               style={{ width: `${form.phone.length * 10}%` }}
             />
           </div>
@@ -220,7 +282,9 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
       <div>
         <div className="flex items-baseline justify-between">
           <span className={labelCls}>{t.booking.date}</span>
-          <span className="text-xs text-sky-700">{dateLabel || t.booking.datePh}</span>
+          <span className="text-xs text-sky-700">
+            {dateLabel || t.booking.datePh}
+          </span>
         </div>
         <Calendar
           lang={lang}
@@ -228,27 +292,42 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
           onSelect={(iso) => {
             set("appointment_date", iso);
             setDateNotice("");
-            // drop a slot that has already elapsed today
-            if (form.time_slot && slotElapsed(iso, form.time_slot)) set("time_slot", "");
+            if (form.time_slot && slotElapsed(iso, form.time_slot)) {
+              set("time_slot", "");
+            }
           }}
           onBlocked={handleBlocked}
         />
         {dateNotice && (
-          <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-sm text-rose-600">
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-sm text-rose-600"
+          >
             {dateNotice}
           </div>
         )}
-        {errors.appointment_date && !dateNotice && <p className={errCls}>{errors.appointment_date}</p>}
-        <input type="hidden" name="appointment_date" value={form.appointment_date} />
+        {errors.appointment_date && !dateNotice && (
+          <p className={errCls}>{errors.appointment_date}</p>
+        )}
+        <input
+          type="hidden"
+          name="appointment_date"
+          value={form.appointment_date}
+        />
       </div>
 
       <div>
         <span className={labelCls}>{t.booking.slot}</span>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t.booking.slot}>
+        <div
+          className="mt-2 grid gap-3 sm:grid-cols-2"
+          role="radiogroup"
+          aria-label={t.booking.slot}
+        >
           {SLOTS.map((s) => {
             const { label, Icon } = slotMeta[s.id];
             const elapsed = slotElapsed(form.appointment_date, s.value);
             const active = form.time_slot === s.value;
+
             return (
               <button
                 key={s.value}
@@ -265,12 +344,24 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
                   elapsed && "cursor-not-allowed opacity-40 hover:border-slate-200"
                 )}
               >
-                <span className={cn("grid h-9 w-9 place-items-center rounded-full", active ? "bg-sky-600 text-white" : "bg-rose-50 text-rose-400")}>
+                <span
+                  className={cn(
+                    "grid h-9 w-9 place-items-center rounded-full",
+                    active
+                      ? "bg-sky-600 text-white"
+                      : "bg-rose-50 text-rose-400"
+                  )}
+                >
                   <Icon className="h-4.5 w-4.5" />
                 </span>
                 <span>
-                  <span className="block text-sm font-medium text-slate-800">{label}</span>
-                  <span dir="ltr" className="block text-xs tabular-nums text-slate-500">
+                  <span className="block text-sm font-medium text-slate-800">
+                    {label}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="block text-xs tabular-nums text-slate-500"
+                  >
                     {s.value}
                   </span>
                 </span>
@@ -297,23 +388,68 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
       </div>
 
       {admin && (
-        <div>
-          <span className={labelCls}>{T[lang].admin.colStatus}</span>
-          <select className="field cursor-pointer" value={status} onChange={(ev) => setStatus(ev.target.value as Status)}>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {T[lang].admin.statusLabels[s]}
-              </option>
-            ))}
-          </select>
-        </div>
+        <>
+          <div>
+            <label className={labelCls}>نوع الموعد</label>
+            <select
+              className="field cursor-pointer"
+              value={patientType}
+              onChange={(ev) =>
+                setPatientType(ev.target.value as PatientType)
+              }
+            >
+              <option value="normal">مريض عادي / Nouveau patient</option>
+              <option value="follow_up">متابعة / Contrôle</option>
+            </select>
+          </div>
+
+          {patientType === "follow_up" && (
+            <div>
+              <label htmlFor="follow_up_rank" className={labelCls}>
+                ترتيب أولوية المتابعة
+              </label>
+              <input
+                id="follow_up_rank"
+                type="number"
+                min="1"
+                step="1"
+                className="field"
+                dir="ltr"
+                value={followUpRank}
+                onChange={(ev) => setFollowUpRank(ev.target.value)}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                المريض ذو الرقم 1 له الأولوية الأولى، ثم 2، ثم 3...
+              </p>
+            </div>
+          )}
+
+          <div>
+            <span className={labelCls}>{T[lang].admin.colStatus}</span>
+            <select
+              className="field cursor-pointer"
+              value={status}
+              onChange={(ev) => setStatus(ev.target.value as Status)}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {T[lang].admin.statusLabels[s]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </>
       )}
 
       {errors.form && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-sm text-rose-600">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-sm text-rose-600"
+        >
           {errors.form}
         </div>
       )}
+
       {!isConfigured && !admin && import.meta.env.DEV && (
         <p className="text-xs text-amber-600">{e.config}</p>
       )}
@@ -324,9 +460,17 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
           disabled={sending}
           className="w-full rounded-full bg-sky-600 px-8 py-3.5 text-sm font-medium tracking-wide text-white shadow-lg shadow-sky-200 transition hover:bg-sky-700 disabled:opacity-60 sm:w-auto"
         >
-          {sending ? t.booking.sending : admin ? t.admin.add : t.booking.submit}
+          {sending
+            ? t.booking.sending
+            : admin
+              ? t.admin.add
+              : t.booking.submit}
         </button>
-        {!admin && <span className="text-[11px] text-slate-400">{t.booking.statusNote}</span>}
+        {!admin && (
+          <span className="text-[11px] text-slate-400">
+            {t.booking.statusNote}
+          </span>
+        )}
       </div>
     </form>
   );
