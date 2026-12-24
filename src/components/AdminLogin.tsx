@@ -8,7 +8,7 @@ interface Props {
 }
 
 export default function AdminLogin({ onLogin, lang }: Props) {
-  const [email, setEmail] = useState("cabinetammarkhodja@gmail.com");
+  const [email, setEmail] = useState("cabinetamarkhoja@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -54,6 +54,7 @@ export default function AdminLogin({ onLogin, lang }: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          autoComplete="username"
           className="w-full rounded-lg border border-slate-300 p-3 mb-5"
           dir="ltr"
         />
@@ -66,6 +67,7 @@ export default function AdminLogin({ onLogin, lang }: Props) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          autoComplete="current-password"
           className="w-full rounded-lg border border-slate-300 p-3 mb-5"
           dir="ltr"
         />
