@@ -1,3 +1,4 @@
+
 import type { Status } from "../i18n";
 import { getValidAccessToken } from "./auth";
 
@@ -41,10 +42,7 @@ function publicHeaders(extra: Record<string, string> = {}) {
 
 async function adminHeaders(extra: Record<string, string> = {}) {
   const token = await getValidAccessToken();
-
-  if (!token) {
-    throw new Error("يجب تسجيل الدخول أولاً");
-  }
+  if (!token) throw new Error("يجب تسجيل الدخول أولاً");
 
   return {
     ...publicHeaders(extra),
@@ -155,6 +153,8 @@ export async function deleteAppointment(
 export interface TrackedAppointment {
   appointment_status: string;
   appointment_time: string;
+  online_request_number: number | null;
+  queue_position: number | null;
 }
 
 export async function trackAppointment(
@@ -163,7 +163,7 @@ export async function trackAppointment(
 ): Promise<TrackedAppointment[]> {
   if (!isConfigured) throw new Error("CONFIG");
 
-  const res = await fetch(`${URL_}/rest/v1/rpc/track_appointment`, {
+  const res = await fetch(`${URL_}/rest/v1/rpc/track_appointment_v2`, {
     method: "POST",
     headers: {
       ...publicHeaders(),
