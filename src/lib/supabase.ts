@@ -1,4 +1,3 @@
-
 import type { Status } from "../i18n";
 import { getValidAccessToken } from "./auth";
 
@@ -6,6 +5,9 @@ const URL_ = (import.meta.env.VITE_SUPABASE_URL ?? "").replace(/\/+$/, "");
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? "";
 
 export const isConfigured = Boolean(URL_ && KEY);
+
+export type BookingSource = "online" | "receptionist";
+export type PatientType = "normal" | "follow_up";
 
 export interface AppointmentInput {
   full_name: string;
@@ -15,11 +17,16 @@ export interface AppointmentInput {
   time_slot: string;
   notes: string;
   status: Status;
+  booking_source: BookingSource;
+  patient_type: PatientType;
+  follow_up_rank?: number | null;
 }
 
 export interface Appointment extends AppointmentInput {
   id: number | string;
   created_at?: string;
+  online_request_number?: number | null;
+  online_request_date?: string | null;
 }
 
 const endpoint = `${URL_}/rest/v1/appointments`;
@@ -101,6 +108,28 @@ export async function updateStatus(
       method: "PATCH",
       headers: await adminHeaders({ Prefer: "return=minimal" }),
       body: JSON.stringify({ status }),
+    }
+  );
+
+  await ensureOk(res);
+}
+
+export async function updatePatientType(
+  id: Appointment["id"],
+  patientType: PatientType,
+  rank: number | null
+): Promise<void> {
+  if (!isConfigured) throw new Error("CONFIG");
+
+  const res = await fetch(
+    `${endpoint}?id=eq.${encodeURIComponent(String(id))}`,
+    {
+      method: "PATCH",
+      headers: await adminHeaders({ Prefer: "return=minimal" }),
+      body: JSON.stringify({
+        patient_type: patientType,
+        follow_up_rank: patientType === "follow_up" ? rank : null,
+      }),
     }
   );
 
