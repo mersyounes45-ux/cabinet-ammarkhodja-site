@@ -38,9 +38,15 @@ const empty = {
   notes: "",
 };
 
-export default function BookingForm({ lang, admin = false, onCreated }: Props) {
+export default function BookingForm({
+  lang,
+  admin = false,
+  onCreated,
+}: Props) {
   const t = T[lang];
   const e = t.booking.errors;
+
+  const isArabic = lang === "ar";
 
   const [form, setForm] = useState(empty);
   const [status, setStatus] = useState<Status>("En attente");
@@ -62,10 +68,21 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
     return `${d.getDate()} ${t.months[d.getMonth()]} ${d.getFullYear()}`;
   }, [form.appointment_date, t.months]);
 
+  const serviceLabels: Record<string, string> = {
+    Consultation: isArabic ? "فحص واستشارة" : "Consultation",
+    Détartrage: isArabic ? "إزالة الجير" : "Détartrage",
+    "Soins dentaires": isArabic ? "علاج الأسنان" : "Soins dentaires",
+    Extraction: isArabic ? "خلع الأسنان" : "Extraction",
+    Autre: isArabic ? "أخرى" : "Autre",
+  };
+
+  const slotLabels: Record<string, string> = {
+    Matin: isArabic ? "صباحًا" : "Matin",
+    "Après-midi": isArabic ? "مساءً" : "Après-midi",
+  };
+
   const dateMessage = (c: ReturnType<typeof checkDate>) => {
-    if (c === "friday") {
-      return `${T.ar.booking.errors.friday} / ${T.fr.booking.errors.friday}`;
-    }
+    if (c === "friday") return e.friday;
     if (c === "past") return e.past;
     if (c === "empty" || c === "invalid") return e.date;
     return "";
@@ -74,7 +91,7 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
   const handleBlocked = (reason: "friday" | "past") => {
     if (reason === "friday") {
       setForm((f) => ({ ...f, appointment_date: "", time_slot: "" }));
-      setDateNotice(`${T.ar.booking.errors.friday} / ${T.fr.booking.errors.friday}`);
+      setDateNotice(e.friday);
     } else {
       setDateNotice(e.past);
     }
@@ -113,7 +130,9 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
       patientType === "follow_up" &&
       (!Number.isInteger(Number(followUpRank)) || Number(followUpRank) < 1)
     ) {
-      er.form = "أدخل رقم أولوية صحيحًا يبدأ من 1.";
+      er.form = isArabic
+        ? "أدخل رقم أولوية صحيحًا يبدأ من 1."
+        : "Veuillez saisir un numéro de priorité valide à partir de 1.";
     }
 
     setErrors(er);
@@ -130,7 +149,6 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
         time_slot: form.time_slot,
         notes: form.notes.trim(),
         status: admin ? status : "En attente",
-
         booking_source: admin ? "receptionist" : "online",
         patient_type: admin ? patientType : "normal",
         follow_up_rank:
@@ -181,15 +199,16 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
     "mb-1 block text-[11px] font-medium uppercase tracking-widest-ui text-slate-500";
   const errCls = "mt-1.5 text-xs text-rose-500";
 
-  const slotMeta = {
-    morning: { label: t.booking.morning, Icon: SunIcon },
-    afternoon: { label: t.booking.afternoon, Icon: SunsetIcon },
-  } as const;
+  const slotMeta: Record<string, { label: string; Icon: typeof SunIcon }> = {
+    Matin: { label: t.booking.morning, Icon: SunIcon },
+    "Après-midi": { label: t.booking.afternoon, Icon: SunsetIcon },
+  };
 
   return (
     <form
       onSubmit={submit}
       noValidate
+      dir={isArabic ? "rtl" : "ltr"}
       className={cn(
         "space-y-8 rounded-3xl p-6 sm:p-10",
         admin
@@ -237,10 +256,7 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
             autoComplete="tel"
             maxLength={10}
             dir="ltr"
-            className={cn(
-              "field tabular-nums tracking-wider",
-              lang === "ar" && "text-right"
-            )}
+            className="field tabular-nums tracking-wider"
             placeholder={t.booking.phonePh}
             value={form.phone}
             onChange={(ev) => set("phone", digitsOnly(ev.target.value))}
@@ -270,8 +286,8 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
           >
             <option value="">{t.booking.servicePh}</option>
             {SERVICES.map((s) => (
-              <option key={s.id} value={s.value}>
-                {lang === "ar" ? s.ar : s.fr}
+              <option key={s} value={s}>
+                {serviceLabels[s] ?? s}
               </option>
             ))}
           </select>
@@ -324,18 +340,18 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
           aria-label={t.booking.slot}
         >
           {SLOTS.map((s) => {
-            const { label, Icon } = slotMeta[s.id];
-            const elapsed = slotElapsed(form.appointment_date, s.value);
-            const active = form.time_slot === s.value;
+            const { label, Icon } = slotMeta[s];
+            const elapsed = slotElapsed(form.appointment_date, s);
+            const active = form.time_slot === s;
 
             return (
               <button
-                key={s.value}
+                key={s}
                 type="button"
                 role="radio"
                 aria-checked={active}
                 disabled={elapsed}
-                onClick={() => set("time_slot", s.value)}
+                onClick={() => set("time_slot", s)}
                 className={cn(
                   "flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-start transition",
                   active
@@ -362,7 +378,7 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
                     dir="ltr"
                     className="block text-xs tabular-nums text-slate-500"
                   >
-                    {s.value}
+                    {slotLabels[s] ?? s}
                   </span>
                 </span>
               </button>
@@ -390,7 +406,9 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
       {admin && (
         <>
           <div>
-            <label className={labelCls}>نوع الموعد</label>
+            <label className={labelCls}>
+              {isArabic ? "نوع الموعد" : "Type de rendez-vous"}
+            </label>
             <select
               className="field cursor-pointer"
               value={patientType}
@@ -398,15 +416,19 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
                 setPatientType(ev.target.value as PatientType)
               }
             >
-              <option value="normal">مريض عادي / Nouveau patient</option>
-              <option value="follow_up">متابعة / Contrôle</option>
+              <option value="normal">
+                {isArabic ? "مريض عادي" : "Nouveau patient"}
+              </option>
+              <option value="follow_up">
+                {isArabic ? "متابعة" : "Patient de suivi"}
+              </option>
             </select>
           </div>
 
           {patientType === "follow_up" && (
             <div>
               <label htmlFor="follow_up_rank" className={labelCls}>
-                ترتيب أولوية المتابعة
+                {isArabic ? "ترتيب أولوية المتابعة" : "Priorité du suivi"}
               </label>
               <input
                 id="follow_up_rank"
@@ -419,13 +441,15 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
                 onChange={(ev) => setFollowUpRank(ev.target.value)}
               />
               <p className="mt-1 text-xs text-slate-500">
-                المريض ذو الرقم 1 له الأولوية الأولى، ثم 2، ثم 3...
+                {isArabic
+                  ? "المريض ذو الرقم 1 له الأولوية الأولى، ثم 2، ثم 3..."
+                  : "Le patient numéro 1 est prioritaire, puis le 2, puis le 3..."}
               </p>
             </div>
           )}
 
           <div>
-            <span className={labelCls}>{T[lang].admin.colStatus}</span>
+            <span className={labelCls}>{t.admin.colStatus}</span>
             <select
               className="field cursor-pointer"
               value={status}
@@ -433,7 +457,7 @@ export default function BookingForm({ lang, admin = false, onCreated }: Props) {
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {T[lang].admin.statusLabels[s]}
+                  {t.admin.statusLabels[s]}
                 </option>
               ))}
             </select>
