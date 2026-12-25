@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { STATUSES, T, type Lang, type Status } from "../i18n";
 import {
@@ -10,6 +11,7 @@ import {
   type PatientType,
 } from "../lib/supabase";
 import { cn } from "../utils/cn";
+import BookingForm from "./BookingForm";
 
 type Props = {
   lang: Lang;
@@ -224,7 +226,7 @@ export default function AdminPanel({ lang }: Props) {
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.serviceLabel}</p>
             <p className="font-semibold text-slate-800">
-              {a.service || "—"}
+              {t.serviceLabels[a.service ?? ""] || a.service || "—"}
             </p>
           </div>
 
@@ -238,7 +240,7 @@ export default function AdminPanel({ lang }: Props) {
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.timeLabel}</p>
             <p className="font-semibold text-slate-800">
-              {a.time_slot || "—"}
+              {t.timeLabels[a.time_slot ?? ""] || a.time_slot || "—"}
             </p>
           </div>
 
@@ -428,7 +430,7 @@ export default function AdminPanel({ lang }: Props) {
             <BookingForm
               lang={lang}
               admin
-              onSuccess={() => {
+              onCreated={() => {
                 setShowForm(false);
                 void load();
               }}
