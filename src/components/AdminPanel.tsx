@@ -10,8 +10,6 @@ import {
   type PatientType,
 } from "../lib/supabase";
 import { cn } from "../utils/cn";
-import BookingForm from "./BookingForm";
-import { ToothIcon } from "./ToothIcon";
 
 type Props = {
   lang: Lang;
@@ -19,6 +17,7 @@ type Props = {
 
 export default function AdminPanel({ lang }: Props) {
   const t = T[lang].admin;
+
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -86,12 +85,15 @@ export default function AdminPanel({ lang }: Props) {
   const changeStatus = async (id: number, status: Status) => {
     setSavingId(id);
     setMessage("");
+    setError("");
 
     try {
       await updateStatus(id, status);
+
       setAppointments((old) =>
         old.map((a) => (a.id === id ? { ...a, status } : a))
       );
+
       setMessage(t.updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.loadError);
@@ -103,6 +105,7 @@ export default function AdminPanel({ lang }: Props) {
   const changeType = async (id: number, patient_type: PatientType) => {
     setSavingId(id);
     setMessage("");
+    setError("");
 
     try {
       await updatePatientType(id, patient_type);
@@ -141,6 +144,7 @@ export default function AdminPanel({ lang }: Props) {
     if (!window.confirm(t.confirmDelete)) return;
 
     setSavingId(id);
+    setError("");
 
     try {
       await deleteAppointment(id);
@@ -153,13 +157,9 @@ export default function AdminPanel({ lang }: Props) {
     }
   };
 
-  const formatDate = (date: string) => {
-    if (!date) return "—";
-    return date;
-  };
-
-  const renderPatient = (a: Appointment, index: number) => {
+  const renderPatient = (a: Appointment) => {
     const isFollowUp = a.patient_type === "follow_up";
+
     const rank = isFollowUp
       ? a.follow_up_rank
       : a.online_request_number;
@@ -223,23 +223,28 @@ export default function AdminPanel({ lang }: Props) {
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.serviceLabel}</p>
-            <p className="font-semibold text-slate-800">{a.service || "—"}</p>
+            <p className="font-semibold text-slate-800">
+              {a.service || "—"}
+            </p>
           </div>
 
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.dateLabel}</p>
             <p className="font-semibold text-slate-800">
-              {formatDate(a.appointment_date)}
+              {a.appointment_date || "—"}
             </p>
           </div>
 
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.timeLabel}</p>
-            <p className="font-semibold text-slate-800">{a.time_slot || "—"}</p>
+            <p className="font-semibold text-slate-800">
+              {a.time_slot || "—"}
+            </p>
           </div>
 
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.statusLabel}</p>
+
             <select
               value={a.status}
               disabled={savingId === a.id}
@@ -273,10 +278,7 @@ export default function AdminPanel({ lang }: Props) {
             value={isFollowUp ? "follow_up" : "normal"}
             disabled={savingId === a.id}
             onChange={(e) =>
-              void changeType(
-                a.id,
-                e.target.value as PatientType
-              )
+              void changeType(a.id, e.target.value as PatientType)
             }
             className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"
           >
@@ -289,7 +291,10 @@ export default function AdminPanel({ lang }: Props) {
               <input
                 type="number"
                 min="1"
-                value={priorityValues[a.id] ?? String(a.follow_up_rank ?? "")}
+                value={
+                  priorityValues[a.id] ??
+                  String(a.follow_up_rank ?? "")
+                }
                 onChange={(e) =>
                   setPriorityValues((old) => ({
                     ...old,
@@ -322,12 +327,11 @@ export default function AdminPanel({ lang }: Props) {
     >
       <div className="mx-auto max-w-5xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <ToothIcon />
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">{t.title}</h1>
-              <p className="text-sm text-slate-500">{t.daysHint}</p>
-            </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">
+              {t.title}
+            </h1>
+            <p className="text-sm text-slate-500">{t.daysHint}</p>
           </div>
 
           <button
@@ -340,7 +344,9 @@ export default function AdminPanel({ lang }: Props) {
         </header>
 
         <section className="mb-4 rounded-xl border border-slate-200 bg-white p-3">
-          <h2 className="mb-2 font-bold text-slate-800">{t.daysTitle}</h2>
+          <h2 className="mb-2 font-bold text-slate-800">
+            {t.daysTitle}
+          </h2>
 
           <div className="flex gap-2 overflow-x-auto pb-2">
             <button
@@ -382,7 +388,9 @@ export default function AdminPanel({ lang }: Props) {
 
           <div className="rounded-xl bg-sky-600 p-3 text-white">
             <p className="text-xs opacity-90">{t.normalPatients}</p>
-            <p className="text-2xl font-bold">{normalPatients.length}</p>
+            <p className="text-2xl font-bold">
+              {normalPatients.length}
+            </p>
           </div>
 
           <div className="rounded-xl bg-violet-600 p-3 text-white">
@@ -441,7 +449,9 @@ export default function AdminPanel({ lang }: Props) {
         )}
 
         {loading ? (
-          <p className="py-10 text-center text-slate-500">{t.loading}</p>
+          <p className="py-10 text-center text-slate-500">
+            {t.loading}
+          </p>
         ) : filtered.length === 0 ? (
           <p className="rounded-xl bg-white p-8 text-center text-slate-500">
             {t.empty}
@@ -453,6 +463,7 @@ export default function AdminPanel({ lang }: Props) {
                 <h2 className="mb-3 font-bold text-violet-800">
                   {t.followUps} ({followUps.length})
                 </h2>
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[...followUps]
                     .sort(
@@ -470,6 +481,7 @@ export default function AdminPanel({ lang }: Props) {
                 <h2 className="mb-3 font-bold text-sky-800">
                   {t.normalPatients} ({normalPatients.length})
                 </h2>
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[...normalPatients]
                     .sort(
