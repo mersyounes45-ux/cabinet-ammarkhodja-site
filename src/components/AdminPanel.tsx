@@ -35,7 +35,7 @@ export default function AdminPanel({
   const [toast, setToast] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Status | "all">("all");
-  const [dateFilter, setDateFilter] = useState("");
+  const [selectedDate, setSelectedDate] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [savingPriority, setSavingPriority] = useState<string | number | null>(null);
   const [priorityDrafts, setPriorityDrafts] = useState<Record<string, string>>({});
@@ -61,6 +61,19 @@ export default function AdminPanel({
     void load();
   }, [load]);
 
+  // الأيام التي لديها حجوزات فعلية
+  const availableDates = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          items
+            .map((a) => a.appointment_date)
+            .filter((date): date is string => Boolean(date))
+        )
+      ).sort((a, b) => a.localeCompare(b)),
+    [items]
+  );
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -68,7 +81,8 @@ export default function AdminPanel({
       .filter(
         (a) =>
           (filter === "all" || a.status === filter) &&
-          (!dateFilter || a.appointment_date === dateFilter) &&
+          (selectedDate === "all" ||
+            a.appointment_date === selectedDate) &&
           (!q ||
             a.full_name?.toLowerCase().includes(q) ||
             a.phone?.includes(q))
@@ -92,7 +106,7 @@ export default function AdminPanel({
 
         return (a.time_slot ?? "").localeCompare(b.time_slot ?? "");
       });
-  }, [items, query, filter, dateFilter]);
+  }, [items, query, filter, selectedDate]);
 
   const changeStatus = async (a: Appointment, status: Status) => {
     const previous = items;
@@ -199,6 +213,45 @@ export default function AdminPanel({
     return `${d} ${T[lang].months[m - 1] ?? ""} ${y}`;
   };
 
+  const fmtShortDate = (iso: string) => {
+    const [, m, d] = iso.split("-").map(Number);
+    return `${d} ${T[lang].months[m - 1] ?? ""}`;
+  };
+
+  const fmtWeekday = (iso: string) =>
+    new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ" : "fr-FR", {
+      weekday: "long",
+    }).format(new Date(`${iso}T12:00:00`));
+
+  const selectedDateIndex = availableDates.indexOf(selectedDate);
+
+  const goToPreviousDay = () => {
+    if (selectedDateIndex > 0) {
+      setSelectedDate(availableDates[selectedDateIndex - 1]);
+    }
+  };
+
+  const goToNextDay = () => {
+    if (
+      selectedDateIndex >= 0 &&
+      selectedDateIndex < availableDates.length - 1
+    ) {
+      setSelectedDate(availableDates[selectedDateIndex + 1]);
+    }
+  };
+
+  const selectedDayCount = items.filter(
+    (a) => a.appointment_date === selectedDate
+  ).length;
+
+  const normalCount = visible.filter(
+    (a) => a.patient_type !== "follow_up"
+  ).length;
+
+  const followUpCount = visible.filter(
+    (a) => a.patient_type === "follow_up"
+  ).length;
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-xl">
@@ -250,6 +303,123 @@ export default function AdminPanel({
           ))}
         </div>
 
+        {/* شريط اختيار الأيام */}
+        <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold text-slate-800">
+                المواعيد حسب اليوم
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                اختر يومًا لعرض طلباته فقط
+              </p>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600 transition hover:border-sky-300 hover:bg-sky-50">
+              <span>📅</span>
+              <span>اختيار تاريخ</span>
+              <input
+                type="date"
+                className="w-8 cursor-pointer border-0 bg-transparent text-transparent outline-none"
+                value={selectedDate === "all" ? "" : selectedDate}
+                onChange={(e) =>
+                  setSelectedDate(e.target.value || "all")
+                }
+                aria-label="اختيار تاريخ المواعيد"
+              />
+            </label>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            <button
+              type="button"
+              onClick={() => setSelectedDate("all")}
+              className={cn(
+                "min-w-[100px] shrink-0 rounded-xl border px-4 py-3 text-center transition",
+                selectedDate === "all"
+                  ? "border-slate-800 bg-slate-900 text-white shadow-md"
+                  : "border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300"
+              )}
+            >
+              <span className="block text-xs font-semibold">كل الأيام</span>
+              <span className="mt-1 block text-xl font-bold">
+                {items.length}
+              </span>
+              <span className="block text-[10px] opacity-70">موعد</span>
+            </button>
+
+            {availableDates.map((date) => {
+              const count = items.filter(
+                (a) => a.appointment_date === date
+              ).length;
+              const active = selectedDate === date;
+
+              return (
+                <button
+                  type="button"
+                  key={date}
+                  onClick={() => setSelectedDate(date)}
+                  className={cn(
+                    "min-w-[105px] shrink-0 rounded-xl border px-4 py-3 text-center transition",
+                    active
+                      ? "border-sky-500 bg-sky-600 text-white shadow-md shadow-sky-100"
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-300 hover:bg-sky-50"
+                  )}
+                >
+                  <span className="block text-[10px] font-medium opacity-80">
+                    {fmtWeekday(date)}
+                  </span>
+                  <span className="mt-1 block text-sm font-bold">
+                    {fmtShortDate(date)}
+                  </span>
+                  <span className="mt-1 block text-lg font-extrabold tabular-nums">
+                    {count}
+                  </span>
+                  <span className="block text-[10px] opacity-70">
+                    {count === 1 ? "موعد" : "مواعيد"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedDate !== "all" && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <div>
+                <div className="text-xs text-slate-400">اليوم المحدد</div>
+                <div className="mt-1 text-sm font-bold text-slate-800">
+                  {fmtWeekday(selectedDate)}، {fmtDate(selectedDate)}
+                </div>
+                <div className="mt-1 text-xs text-slate-500">
+                  {selectedDayCount} مواعيد في هذا اليوم
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={goToPreviousDay}
+                  disabled={selectedDateIndex <= 0}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  → اليوم السابق
+                </button>
+                <button
+                  type="button"
+                  onClick={goToNextDay}
+                  disabled={
+                    selectedDateIndex < 0 ||
+                    selectedDateIndex >= availableDates.length - 1
+                  }
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  اليوم التالي ←
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
         <div className="mt-6 flex flex-wrap items-end gap-3">
           <input
             className="field max-w-xs flex-1"
@@ -257,16 +427,6 @@ export default function AdminPanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-slate-500">{t.filterDate}</label>
-            <input
-              type="date"
-              className="field w-auto"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-            />
-          </div>
 
           <div className="flex flex-wrap gap-2">
             {(["all", ...STATUSES] as const).map((s) => (
@@ -333,7 +493,32 @@ export default function AdminPanel({
           </div>
         )}
 
-        <div className="mt-6">
+        {/* ملخص اليوم المختار */}
+        {!loading && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold text-slate-800">
+                {selectedDate === "all"
+                  ? "جميع طلبات المواعيد"
+                  : `طلبات ${fmtDate(selectedDate)}`}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {visible.length} طلب · {normalCount} مريض عادي · {followUpCount} متابعة
+              </p>
+            </div>
+            {selectedDate !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate("all")}
+                className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+              >
+                عرض كل الأيام
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="mt-4">
           {loading ? (
             <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
               {t.loading}
