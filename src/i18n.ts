@@ -1,3 +1,4 @@
+
 export type Lang = "ar" | "fr";
 
 export const SERVICES = [
@@ -36,6 +37,7 @@ type Dict = {
   months: any;
   booking: any;
   footer: any;
+
   admin: {
     title: string;
     back: string;
@@ -94,6 +96,9 @@ type Dict = {
     priorityError: string;
     prioritySaved: string;
     typeUpdated: string;
+
+    serviceLabels: Record<string, string>;
+    timeLabels: Record<string, string>;
   };
 };
 
@@ -107,7 +112,8 @@ export const T: Record<Lang, Dict> = {
 
     hero: {
       title: "Votre sourire, notre priorité",
-      subtitle: "Des soins dentaires de qualité dans un environnement moderne et confortable.",
+      subtitle:
+        "Des soins dentaires de qualité dans un environnement moderne et confortable.",
       button: "Prendre rendez-vous",
     },
 
@@ -177,26 +183,31 @@ export const T: Record<Lang, Dict> = {
       pending: "En attente",
       confirmed: "Confirmés",
       delete: "Supprimer",
-      confirmDelete: "Voulez-vous vraiment supprimer ce rendez-vous ?",
+      confirmDelete:
+        "Voulez-vous vraiment supprimer ce rendez-vous ?",
       saved: "Enregistré avec succès.",
       deleted: "Supprimé avec succès.",
       updated: "Mis à jour avec succès.",
-      loadError: "Erreur lors du chargement des rendez-vous.",
+      loadError:
+        "Erreur lors du chargement des rendez-vous.",
       colPatient: "Patient",
       colService: "Service",
       colWhen: "Date et heure",
       colStatus: "Statut",
       createdTitle: "Nouveau rendez-vous",
+
       statusLabels: {
         "En attente": "En attente",
         "Confirmé": "Confirmé",
         "Terminé": "Terminé",
         "Annulé": "Annulé",
       },
+
       filterDate: "Filtrer par date",
 
       daysTitle: "Organisation des journées",
-      daysHint: "Choisissez une journée pour consulter les rendez-vous.",
+      daysHint:
+        "Choisissez une journée pour consulter les rendez-vous.",
       chooseDate: "Choisir une date",
       allDays: "Tous les jours",
       appointment: "rendez-vous",
@@ -208,24 +219,38 @@ export const T: Record<Lang, Dict> = {
       allAppointments: "Tous les rendez-vous",
       requests: "Demandes",
       normalPatients: "Patients ordinaires",
-      followUps: "Suivis",
+      followUps: "Patients de suivi",
       followUp: "Suivi",
       normal: "Normal",
       priority: "Priorité",
       waitingNumber: "Numéro d'attente",
-      noNumber: "Pas de numéro",
+      noNumber: "Sans numéro",
       serviceLabel: "Soin",
       dateLabel: "Date",
       timeLabel: "Période",
       statusLabel: "Statut",
       notesLabel: "Notes",
-      changeType: "Modifier le type",
+      changeType: "Modifier le type de patient",
       normalPatient: "Patient ordinaire",
       followUpPatient: "Patient de suivi",
       savePriority: "Enregistrer la priorité",
-      priorityError: "Veuillez saisir une priorité valide.",
+      priorityError:
+        "Veuillez saisir une priorité valide.",
       prioritySaved: "Priorité enregistrée.",
       typeUpdated: "Type de patient modifié.",
+
+      serviceLabels: {
+        "Consultation": "Consultation",
+        "Détartrage": "Détartrage",
+        "Soins dentaires": "Soins dentaires",
+        "Extraction": "Extraction",
+        "Autre": "Autre",
+      },
+
+      timeLabels: {
+        "Matin": "Matin",
+        "Après-midi": "Après-midi",
+      },
     },
   },
 
@@ -238,7 +263,8 @@ export const T: Record<Lang, Dict> = {
 
     hero: {
       title: "ابتسامتك أولويتنا",
-      subtitle: "نقدم لكم رعاية طبية للأسنان في بيئة عصرية ومريحة.",
+      subtitle:
+        "نقدم لكم رعاية طبية للأسنان في بيئة عصرية ومريحة.",
       button: "احجز موعدك الآن",
     },
 
@@ -308,7 +334,8 @@ export const T: Record<Lang, Dict> = {
       pending: "قيد الانتظار",
       confirmed: "المؤكدة",
       delete: "حذف",
-      confirmDelete: "هل تريد بالتأكيد حذف هذا الموعد؟",
+      confirmDelete:
+        "هل تريد بالتأكيد حذف هذا الموعد؟",
       saved: "تم الحفظ بنجاح.",
       deleted: "تم الحذف بنجاح.",
       updated: "تم التحديث بنجاح.",
@@ -318,12 +345,14 @@ export const T: Record<Lang, Dict> = {
       colWhen: "التاريخ والوقت",
       colStatus: "الحالة",
       createdTitle: "موعد جديد",
+
       statusLabels: {
         "En attente": "قيد الانتظار",
         "Confirmé": "مؤكد",
         "Terminé": "مكتمل",
         "Annulé": "ملغى",
       },
+
       filterDate: "تصفية حسب التاريخ",
 
       daysTitle: "تنظيم الأيام",
@@ -357,6 +386,19 @@ export const T: Record<Lang, Dict> = {
       priorityError: "يرجى إدخال أولوية صحيحة.",
       prioritySaved: "تم حفظ الأولوية.",
       typeUpdated: "تم تغيير نوع المريض.",
+
+      serviceLabels: {
+        "Consultation": "فحص واستشارة",
+        "Détartrage": "إزالة الجير",
+        "Soins dentaires": "علاج الأسنان",
+        "Extraction": "خلع الأسنان",
+        "Autre": "أخرى",
+      },
+
+      timeLabels: {
+        "Matin": "صباحًا",
+        "Après-midi": "مساءً",
+      },
     },
   },
 };
