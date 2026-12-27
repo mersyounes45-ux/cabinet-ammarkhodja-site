@@ -31,17 +31,6 @@ export default function AdminPanel({ lang }: Props) {
     normalPatient: ar ? "مريض عادي" : "Nouveau patient",
     followUpPatient: ar ? "مريض متابعة" : "Patient de suivi",
     changeType: ar ? "نوع الموعد" : "Type de rendez-vous",
-    serviceLabels: {
-      Consultation: ar ? "فحص واستشارة" : "Consultation",
-      Détartrage: ar ? "إزالة الجير" : "Détartrage",
-      "Soins dentaires": ar ? "علاج الأسنان" : "Soins dentaires",
-      Extraction: ar ? "خلع الأسنان" : "Extraction",
-      Autre: ar ? "أخرى" : "Autre",
-    } as Record<string, string>,
-    timeLabels: {
-      Matin: ar ? "صباحًا" : "Matin",
-      "Après-midi": ar ? "مساءً" : "Après-midi",
-    } as Record<string, string>,
   };
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -214,7 +203,7 @@ export default function AdminPanel({ lang }: Props) {
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.serviceLabel}</p>
             <p className="font-semibold text-slate-800">
-              {labels.serviceLabels[a.service ?? ""] || a.service || "—"}
+              {t.serviceLabels[a.service ?? ""] || a.service || "—"}
             </p>
           </div>
 
@@ -226,7 +215,7 @@ export default function AdminPanel({ lang }: Props) {
           <div className="rounded-lg bg-white/80 p-2">
             <p className="text-xs text-slate-500">{t.timeLabel}</p>
             <p className="font-semibold text-slate-800">
-              {labels.timeLabels[a.time_slot ?? ""] || a.time_slot || "—"}
+              {t.timeLabels[a.time_slot ?? ""] || a.time_slot || "—"}
             </p>
           </div>
 
