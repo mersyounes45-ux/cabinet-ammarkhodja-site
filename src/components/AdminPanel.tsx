@@ -118,7 +118,13 @@ export default function AdminPanel({ lang }: Props) {
     setMessage("");
     setError("");
     try {
-      await updatePatientType(id, patient_type);
+      await updatePatientType(
+        id,
+        patient_type,
+        patient_type === "follow_up"
+          ? (appointments.find((a) => a.id === id)?.follow_up_rank ?? null)
+          : null
+      );
       await load();
       setMessage(t.typeUpdated);
     } catch (err) {
@@ -171,14 +177,14 @@ export default function AdminPanel({ lang }: Props) {
         key={a.id}
         className={cn(
           "rounded-xl border p-3 shadow-sm",
-          isFollowUp ? "border-violet-300 bg-violet-50" : "border-sky-200 bg-sky-50"
+          isFollowUp ? "border-red-300 bg-red-50" : "border-sky-200 bg-sky-50"
         )}
       >
         <div className="flex items-start gap-3">
           <div
             className={cn(
               "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold",
-              isFollowUp ? "bg-violet-600 text-white" : "bg-sky-600 text-white"
+              isFollowUp ? "bg-red-600 text-white" : "bg-sky-600 text-white"
             )}
           >
             {rank ?? "—"}
@@ -190,7 +196,7 @@ export default function AdminPanel({ lang }: Props) {
               <span
                 className={cn(
                   "rounded-full px-2 py-1 text-xs font-semibold",
-                  isFollowUp ? "bg-violet-200 text-violet-800" : "bg-sky-200 text-sky-800"
+                  isFollowUp ? "bg-red-200 text-red-800" : "bg-sky-200 text-sky-800"
                 )}
               >
                 {isFollowUp ? labels.followUp : labels.normal}
@@ -282,7 +288,7 @@ export default function AdminPanel({ lang }: Props) {
                 type="button"
                 onClick={() => void savePriority(a.id)}
                 disabled={savingId === a.id}
-                className="rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {t.savePriority}
               </button>
@@ -351,7 +357,7 @@ export default function AdminPanel({ lang }: Props) {
             <p className="text-xs opacity-90">{labels.normalPatients}</p>
             <p className="text-2xl font-bold">{normalPatients.length}</p>
           </div>
-          <div className="rounded-xl bg-violet-600 p-3 text-white">
+          <div className="rounded-xl bg-red-600 p-3 text-white">
             <p className="text-xs opacity-90">{labels.followUps}</p>
             <p className="text-2xl font-bold">{followUps.length}</p>
           </div>
@@ -407,7 +413,7 @@ export default function AdminPanel({ lang }: Props) {
           <div className="space-y-5">
             {followUps.length > 0 && (
               <section>
-                <h2 className="mb-3 font-bold text-violet-800">
+                <h2 className="mb-3 font-bold text-red-800">
                   {labels.followUps} ({followUps.length})
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -436,3 +442,4 @@ export default function AdminPanel({ lang }: Props) {
     </main>
   );
 }
+```
